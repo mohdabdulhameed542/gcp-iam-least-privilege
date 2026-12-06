@@ -27,9 +27,15 @@ jobs:
 
   terraform:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        terraform: ["1.6.0", "latest"]
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ matrix.terraform }}
       - uses: terraform-linters/setup-tflint@v6
       - run: terraform fmt -check -recursive
       - name: Validate and lint Terraform roots
