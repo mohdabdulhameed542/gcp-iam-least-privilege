@@ -2,6 +2,7 @@ import csv
 from io import StringIO
 from pathlib import Path
 
+import pytest
 from conftest import RESOURCE_A, RESOURCE_B
 
 from gcp_iam_lp.models import BasicRoleFinding
@@ -23,6 +24,16 @@ def test_csv_header_rows_and_file(tmp_path: Path) -> None:
         [RESOURCE_B, "roles/viewer", "allUsers", "allUsers"],
     ]
     assert path.read_bytes().decode("utf-8") == text
+
+
+@pytest.mark.parametrize("prefix", ["=", "+", "-", "@", "\t", "\r"])
+def test_csv_neutralizes_formula_prefixes(prefix: str) -> None:
+    value = f"{prefix}SUM(A1)"
+    rows = [BasicRoleFinding(RESOURCE_A, "roles/owner", value, "user")]
+
+    parsed = list(csv.reader(StringIO(to_csv(rows, None))))
+
+    assert parsed[1][2] == f"'{value}"
 
 
 def test_markdown_table() -> None:

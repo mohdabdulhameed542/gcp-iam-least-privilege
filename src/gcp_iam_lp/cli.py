@@ -5,7 +5,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from google.api_core.exceptions import GoogleAPICallError
+
 from gcp_iam_lp import basic_roles, clients, recommendations, report, sa_keys
+
+FINDINGS_EXIT_CODE = 3
 
 
 class _Arguments(argparse.Namespace):
@@ -26,7 +30,7 @@ def _add_report_options(parser: argparse.ArgumentParser) -> None:
         "--fail-on-findings",
         action="store_true",
         default=argparse.SUPPRESS,
-        help="Exit with status 2 if the report contains findings.",
+        help="Exit with status 3 if the report contains findings.",
     )
 
 
@@ -77,20 +81,24 @@ def main(
     parser.parse_args(argv, namespace=args)
 
     rows: Sequence[object]
-    if args.command == "basic-roles":
-        rows = basic_roles.find_basic_roles(asset(), args.scope)
-    elif args.command == "sa-keys":
-        rows = sa_keys.find_user_managed_keys(iam(), args.project, now())
-    else:
-        name, etag = args.mark_claimed, args.etag
-        if (name is None) != (etag is None):
-            parser.error("--mark-claimed and --etag must be supplied together")
-        client = recommender()
-        if name is not None and etag is not None:
-            recommendations.mark_claimed(client, name, etag)
-        rows = recommendations.list_summaries(client, args.project)
+    try:
+        if args.command == "basic-roles":
+            rows = basic_roles.find_basic_roles(asset(), args.scope)
+        elif args.command == "sa-keys":
+            rows = sa_keys.find_user_managed_keys(iam(), args.project, now())
+        else:
+            name, etag = args.mark_claimed, args.etag
+            if (name is None) != (etag is None):
+                parser.error("--mark-claimed and --etag must be supplied together")
+            client = recommender()
+            if name is not None and etag is not None:
+                recommendations.mark_claimed(client, name, etag)
+            rows = recommendations.list_summaries(client, args.project)
+    except GoogleAPICallError as error:
+        print(f"error: {error.message}", file=sys.stderr)
+        return 1
 
     _write_report(rows, args.format, args.output)
     if args.fail_on_findings and rows:
-        return 2
+        return FINDINGS_EXIT_CODE
     return 0

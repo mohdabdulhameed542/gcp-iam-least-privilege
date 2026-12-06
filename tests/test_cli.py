@@ -16,6 +16,7 @@ from conftest import (
     FakeIam,
     FakeRecommender,
 )
+from google.api_core.exceptions import PermissionDenied
 
 from gcp_iam_lp.cli import main
 
@@ -54,7 +55,9 @@ def test_sa_keys_writes_report(
     assert capsys.readouterr().out == ""
 
 
-def test_fail_on_findings_exits_two_after_writing_report(fake_iam: FakeIam, tmp_path: Path) -> None:
+def test_fail_on_findings_exits_three_after_writing_report(
+    fake_iam: FakeIam, tmp_path: Path
+) -> None:
     path = tmp_path / "keys.md"
 
     assert (
@@ -63,7 +66,7 @@ def test_fail_on_findings_exits_two_after_writing_report(fake_iam: FakeIam, tmp_
             iam=lambda: fake_iam,
             now=lambda: NOW,
         )
-        == 2
+        == 3
     )
     assert KEY_A in path.read_text(encoding="utf-8")
 
@@ -134,3 +137,17 @@ def test_recommendations_requires_mark_claimed_and_etag_together(
         assert status == 2
 
     assert fake_recommender.mark_requests == []
+
+
+def test_api_error_prints_message_and_returns_one(capsys: pytest.CaptureFixture[str]) -> None:
+    class Denied:
+        def search_all_iam_policies(self, *, request: dict[str, object]) -> list[object]:
+            raise PermissionDenied(  # type: ignore[no-untyped-call]
+                "caller lacks cloudasset.assets.searchAllIamPolicies"
+            )
+
+    assert main(["basic-roles", "--scope", SCOPE], asset=Denied) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "error: caller lacks cloudasset.assets.searchAllIamPolicies\n"

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any
 
 from gcp_iam_lp.models import RecommendationSummary
@@ -51,23 +52,44 @@ def _removal(operation: Any) -> str:
     return f"{member} {role}{target}"
 
 
+def _addition(operation: Any) -> str:
+    resource = getattr(operation, "resource", "")
+    target = f" on {resource}" if resource else ""
+    value = getattr(operation, "value", None)
+    if isinstance(value, Mapping):
+        role = value.get("role")
+        members = value.get("members")
+        if isinstance(role, str) and members:
+            joined = ", ".join(str(m) for m in members)
+            return f"{joined} {role}{target}"
+    path = getattr(operation, "path", "")
+    location = f" at {path}" if path else ""
+    return f"unparsed addition{location}{target}"
+
+
 def list_summaries(client: Any, project: str) -> list[RecommendationSummary]:
     summaries: list[RecommendationSummary] = []
     recs = client.list_recommendations(request={"parent": parent(project)})
     for rec in recs:
         removals: list[str] = []
+        additions: list[str] = []
         content = getattr(rec, "content", None)
         for group in getattr(content, "operation_groups", ()):
             for operation in getattr(group, "operations", ()):
-                if getattr(operation, "action", "") == "remove":
+                action = getattr(operation, "action", "")
+                if action == "remove":
                     removals.append(_removal(operation))
+                elif action == "add":
+                    additions.append(_addition(operation))
         summaries.append(
             RecommendationSummary(
                 name=rec.name,
                 etag=rec.etag,
                 state=_enum_text(rec.state_info.state),
                 primary_impact=_enum_text(rec.primary_impact.category),
+                subtype=str(getattr(rec, "recommender_subtype", "")),
                 removals=tuple(removals) or ("unparsed recommendation",),
+                additions=tuple(additions),
             )
         )
     return summaries

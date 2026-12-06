@@ -5,6 +5,13 @@ from gcp_iam_lp.models import BasicRoleFinding
 BASIC_ROLES = ("roles/owner", "roles/editor", "roles/viewer")
 
 
+def _member_type(member: str) -> str:
+    kind, _, rest = member.partition(":")
+    if kind == "deleted" and rest:
+        return f"deleted:{rest.partition(':')[0]}"
+    return kind
+
+
 def find_basic_roles(client: Any, scope: str) -> list[BasicRoleFinding]:
     findings: list[BasicRoleFinding] = []
     for role in BASIC_ROLES:
@@ -14,7 +21,7 @@ def find_basic_roles(client: Any, scope: str) -> list[BasicRoleFinding]:
                 if binding.role != role:
                     continue
                 for member in binding.members:
-                    member_type = member.split(":", 1)[0]
+                    member_type = _member_type(member)
                     findings.append(BasicRoleFinding(result.resource, role, member, member_type))
     findings.sort(key=lambda f: (f.resource, f.role, f.member))
     return findings

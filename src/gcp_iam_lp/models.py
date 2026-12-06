@@ -24,4 +24,6 @@ class RecommendationSummary:
     etag: str
     state: str
     primary_impact: str
+    subtype: str
     removals: tuple[str, ...]
+    additions: tuple[str, ...]
