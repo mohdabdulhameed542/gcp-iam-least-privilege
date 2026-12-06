@@ -21,8 +21,8 @@ Labels: `good first issue`, `tests`
 Add an opt-in test, skipped unless an environment variable names a test project:
 
 1. Run the `roles:roles/owner`, `roles:roles/editor`, and `roles:roles/viewer` searches against the project's scope.
-2. From the results, select the project resource, `//cloudresourcemanager.googleapis.com/projects/PROJECT_ID`, and ignore any other resources returned.
-3. Normalize that resource's bindings to (role, member) pairs and compare them with the pairs from the project's own IAM policy.
+2. Resolve the test project's number first, because Cloud Asset Inventory names the project resource by project number, not project ID. From the results, select the project resource, `//cloudresourcemanager.googleapis.com/projects/PROJECT_NUMBER`, and ignore any other resources returned. Assert that a known basic-role grant created for the test is returned, so an empty result cannot pass.
+3. Normalize that resource's bindings to (role, member) pairs and compare them with the pairs from the project's own IAM policy. On both sides, compare only the `roles/owner`, `roles/editor` and `roles/viewer` pairs.
 
 Keep credentials and IAM data out of CI.
 

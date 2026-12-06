@@ -2,12 +2,9 @@
 
 - Basic roles include Owner, Editor, and Viewer. [IAM roles overview](https://docs.cloud.google.com/iam/docs/roles-overview)
 - Cloud Asset Inventory accepts `roles:roles/owner`, `roles:roles/editor`, and `roles:roles/viewer` as role queries. [Search for IAM allow policies](https://docs.cloud.google.com/asset-inventory/docs/search-allow-policies)
-- Searching IAM policies requires `cloudasset.assets.searchAllIamPolicies` on the requested scope. Cloud Asset Viewer includes this permission. [Cloud Asset Inventory roles and permissions](https://docs.cloud.google.com/asset-inventory/docs/roles-permissions)
 - Listing a project's service accounts requires `iam.serviceAccounts.list`. [List and edit service accounts](https://docs.cloud.google.com/iam/docs/service-accounts-list-edit)
 - Listing service account keys requires `iam.serviceAccountKeys.list`. [List and get service account keys](https://docs.cloud.google.com/iam/docs/keys-list-get)
-- The View Service Accounts role includes both service account and key listing permissions. Service Account Key Admin and Security Reviewer also include key listing. [IAM roles and permissions](https://docs.cloud.google.com/iam/docs/roles-permissions/iam)
 - The IAM policy recommender can propose removing a role or replacing it with narrower access. [IAM role recommendations overview](https://docs.cloud.google.com/policy-intelligence/docs/role-recommendations-overview)
-- IAM Recommender Viewer includes `recommender.iamPolicyRecommendations.list`. IAM Recommender Admin includes `recommender.iamPolicyRecommendations.update`. [Recommender roles and permissions](https://docs.cloud.google.com/iam/docs/roles-permissions/recommender)
 - Claiming a role recommendation changes its state to `CLAIMED` and freezes its content while the policy change is applied separately. [Review and apply role recommendations](https://docs.cloud.google.com/policy-intelligence/docs/review-apply-role-recommendations)
 - Recommendation operation groups contain operations with target resources, paths, values, and path filters. [Recommender Python operation reference](https://docs.cloud.google.com/python/docs/reference/recommender/latest/google.cloud.recommender_v1.types.Operation)
 - Service account usage insights identify accounts that have not authenticated in the last 90 days. [Service account insights](https://docs.cloud.google.com/policy-intelligence/docs/service-account-insights)
