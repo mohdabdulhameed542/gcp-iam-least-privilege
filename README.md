@@ -69,7 +69,7 @@ Use Python 3.12 or newer, the Google Cloud CLI for login, and Terraform 1.6 or n
 
 - The CLI and Terraform roots have been tested against fakes and `terraform validate`, not against a live organization.
 - `sa-keys` and `recommendations` cover a single project. Folder and organization scope are not supported; only `basic-roles` accepts any scope.
-- `basic-roles` lists a binding's role and member but not its IAM condition, so a conditional grant looks the same as an unconditional one. Deleted members are reported with the type `deleted:<type>`, for example `deleted:user`.
+- `basic-roles` reports deleted members with the type `deleted:<type>`, for example `deleted:user`.
 - `sa-keys` reports key age and expiry only. The key API returns no last-used time.
 - The `org-policy` constraints apply to keys created or uploaded after the policy takes effect. Existing keys keep working until you delete or disable them.
 - CSV output prefixes cells that begin with `=`, `+`, `-`, `@`, tab, or carriage return with an apostrophe so spreadsheets do not evaluate them.

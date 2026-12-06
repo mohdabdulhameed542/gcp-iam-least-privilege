@@ -6,20 +6,28 @@
 - Description: `sa-keys` lists service accounts for one project. Add a `--scope` option that accepts `folders/ID` and `organizations/ID` by listing the projects beneath the scope.
 - Acceptance criteria: Fake-client tests cover project, folder, and organization scopes. The README permissions list names the extra permissions needed for project discovery.
 
-## Add last-used data from service account insights
+## Add an account-level last-authentication column to sa-keys
 
-- Labels: `good first issue`, `enhancement`
-- Description: Key reports show age and expiry but not when a key was last used. Read the service account insights from the Policy Intelligence API and add a `last_used` column.
-- Acceptance criteria: The column is empty when no insight exists. Tests use fake insight objects, and the README lists the new permission.
+Service account insights from the Policy Intelligence API describe activity for a whole service account, not for one key. Add an `account_level_last_authentication` column to the key report, filled from those insights and left empty when no insight exists for the account. Every key row of an account repeats that account's value.
+
+Test: use a fake insight client with one account that has two keys, and assert that both rows show the same value in the `account_level_last_authentication` column. List the new permission in the README.
+
+Labels: `good first issue`, `enhancement`
 
 ## Test the basic role search query against a live project
 
-- Labels: `good first issue`, `tests`
-- Description: Exercise `roles:roles/owner`, `roles:roles/editor`, and `roles:roles/viewer` against a test project.
-- Acceptance criteria: Add an opt-in test, skipped unless an environment variable names a project, that compares the search results with the project's direct basic-role grants. Keep credentials and IAM data out of CI.
+Labels: `good first issue`, `tests`
 
-## Show IAM conditions in basic-roles output
+Add an opt-in test, skipped unless an environment variable names a test project:
 
-- Labels: `good first issue`, `enhancement`
-- Description: Bindings with an IAM condition currently appear the same as unconditional bindings. Add a `condition` column holding the condition expression.
-- Acceptance criteria: A fake binding with a condition appears with its expression in Markdown and CSV output. Unconditional bindings leave the column empty.
+1. Run the `roles:roles/owner`, `roles:roles/editor`, and `roles:roles/viewer` searches against the project's scope.
+2. From the results, select the project resource, `//cloudresourcemanager.googleapis.com/projects/PROJECT_ID`, and ignore any other resources returned.
+3. Normalize that resource's bindings to (role, member) pairs and compare them with the pairs from the project's own IAM policy.
+
+Keep credentials and IAM data out of CI.
+
+## Test that CSV and Markdown outputs list the same findings
+
+Run one report against a fake client once with `--format csv` and once with `--format md`, then assert that both outputs contain the same findings.
+
+Labels: `good first issue`, `tests`
