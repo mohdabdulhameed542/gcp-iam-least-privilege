@@ -45,7 +45,11 @@ def test_client_methods_exist(client: Any, method: str) -> None:
         ),
         (recommender_v1.RecommendationContent, {"operation_groups"}),
         (recommender_v1.OperationGroup, {"operations"}),
-        (recommender_v1.Operation, {"action", "path", "path_filters"}),
+        (
+            recommender_v1.Operation,
+            {"action", "resource", "path", "path_filters", "value", "value_matcher"},
+        ),
+        (recommender_v1.ValueMatcher, {"matches_pattern"}),
         (recommender_v1.Impact, {"category"}),
         (recommender_v1.RecommendationStateInfo, {"state"}),
     ],

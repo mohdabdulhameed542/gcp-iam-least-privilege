@@ -16,52 +16,55 @@ gcloud auth application-default login
 Run the reports against a project you can read:
 
 ```sh
-gcp-iam-lp basic-roles --scope projects/example-project
-gcp-iam-lp sa-keys --project example-project
-gcp-iam-lp recommendations --project example-project
+gcp-iam-lp basic-roles --scope projects/my-project --fail-on-findings
+gcp-iam-lp sa-keys --project my-project
+gcp-iam-lp recommendations --project my-project
 ```
 
-`--format` selects the report format and `--output` selects the destination. To mark a recommendation claimed, pass both `--mark-claimed NAME` and `--etag ETAG` to `recommendations`. Use the full name and current etag from the report. Claiming changes recommendation state; it does not apply the recommendation.
+`--format` selects the report format and `--output` selects the destination. With `--fail-on-findings`, the CLI writes the report and exits with status `2` if there are findings or `0` if there are none. Successful reports exit with status `0` by default.
 
-Initialize and plan each Terraform root separately. Run these examples from the repository root. Replace `example-project` with a project you can use. Supply the actual group member and service account resource name when prompted.
+`basic-roles` runs three Cloud Asset Inventory queries using `roles:roles/owner`, `roles:roles/editor`, and `roles:roles/viewer`. [Search for IAM allow policies](https://docs.cloud.google.com/asset-inventory/docs/search-allow-policies)
+
+The `recommendations` report lists proposed removals, including any binding condition and target resource. It labels unfamiliar removal formats as `unparsed`. To mark a recommendation claimed, pass both `--mark-claimed NAME` and `--etag ETAG` using the full name and current etag from the report. Claiming changes only the recommendation state.
+
+Initialize and plan each Terraform root separately from the repository root. Replace the placeholder values with your project, group, GitHub IDs, and service account.
 
 ```sh
 terraform -chdir=terraform/org-policy init
-terraform -chdir=terraform/org-policy plan -var='parent=projects/example-project'
+terraform -chdir=terraform/org-policy plan -var='parent=projects/000000000000'
 
 terraform -chdir=terraform/least-privilege-bindings init
 terraform -chdir=terraform/least-privilege-bindings plan \
-  -var='project_id=example-project' \
-  -var='predefined_roles=["roles/compute.admin"]'
+  -var='project_id=my-project' \
+  -var='group_member=group:team@example.com' \
+  -var='predefined_roles=["roles/compute.viewer"]'
 
 terraform -chdir=terraform/github-wif init
-terraform -chdir=terraform/github-wif plan -var='project_id=example-project'
+terraform -chdir=terraform/github-wif plan \
+  -var='project_id=my-project' \
+  -var='repository_owner_id=000000000000' \
+  -var='repository_id=000000000000' \
+  -var='service_account_name=projects/my-project/serviceAccounts/deploy@my-project.iam.gserviceaccount.com'
 ```
 
-The predefined role in the example is for a group that needs Compute administration. Select the narrowest roles that cover the group's actual duties; do not use the example role as a default. For federation, supply the numeric GitHub owner ID and a repository in `OWNER/REPO` form. For a project policy parent, prefer the numeric project number because the API returns it even when a project ID is accepted in the request.
+The example grants read access to Compute Engine resources. Select the narrowest roles that cover the group's duties. For a project policy parent, use the numeric project number.
+
+For an existing `github-wif` configuration, replace `repository` with `repository_id` and rename `service_account_id` to `service_account_name`. The root outputs `provider_name`, `repository_principal_set`, and `service_account_name`.
 
 ## Requirements and permissions
 
-Use Python 3.10 or newer, the Google Cloud CLI for login, and Terraform 1.6 or newer for the Terraform roots. All roots pin `hashicorp/google` to `8.12.0`. CLI reports and live Terraform plans need a real Google Cloud account and target resources. The federation root also needs a real GitHub repository and an existing service account. The Terraform read and write permission sets are not verified here; review them separately before planning or applying.
+Use Python 3.12 or newer, the Google Cloud CLI for login, and Terraform 1.6 or newer for the Terraform roots. All roots pin `hashicorp/google` to `8.12.0`. The federation root needs a GitHub repository and an existing service account.
 
-- `basic-roles`: `cloudasset.assets.searchAllIamPolicies` on the requested scope, with the `cloud-platform` OAuth scope. `iam.roles.get` is also required if you view or filter by role permissions. See the [Cloud Asset Inventory method reference](https://docs.cloud.google.com/asset-inventory/docs/reference/rest/v1/TopLevel/searchAllIamPolicies).
-- `sa-keys`: uses the [service account key list method](https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.serviceAccounts.keys/list). The exact permissions for project service account discovery and key listing were not verified here.
-- `recommendations`: the [list method](https://docs.cloud.google.com/recommender/docs/reference/rest/v1/projects.locations.recommenders.recommendations/list) requires `recommender.iamPolicyRecommendations.list`. The [role recommendation guide](https://docs.cloud.google.com/policy-intelligence/docs/review-apply-role-recommendations) lists `iam.roles.get`, `iam.roles.list`, `recommender.iamPolicyRecommendations.get`, `recommender.iamPolicyRecommendations.list`, `recommender.iamPolicyInsights.get`, `recommender.iamPolicyInsights.list`, `recommender.iamPolicyLateralMovementInsights.get`, and `recommender.iamPolicyLateralMovementInsights.list` for viewing recommendations and insights. The guide lists `recommender.iamPolicyRecommendations.update` for the apply or dismiss workflow; the exact claim-only permission was not verified separately. The CLI does not perform the IAM policy write in the apply workflow.
+- `basic-roles` requires `cloudasset.assets.searchAllIamPolicies` on the requested scope. Cloud Asset Viewer (`roles/cloudasset.viewer`) includes it. [Cloud Asset Inventory roles and permissions](https://docs.cloud.google.com/asset-inventory/docs/roles-permissions)
+- `sa-keys` requires `iam.serviceAccounts.list` to list project service accounts and `iam.serviceAccountKeys.list` to list their keys. View Service Accounts (`roles/iam.serviceAccountViewer`) includes both. Service Account Key Admin (`roles/iam.serviceAccountKeyAdmin`) and Security Reviewer (`roles/iam.securityReviewer`) also include the key-list permission. [IAM roles and permissions](https://docs.cloud.google.com/iam/docs/roles-permissions/iam)
+- `recommendations` requires `recommender.iamPolicyRecommendations.list`, included in IAM Recommender Viewer (`roles/recommender.iamViewer`). Marking a recommendation claimed requires `recommender.iamPolicyRecommendations.update`, included in IAM Recommender Admin (`roles/recommender.iamAdmin`). [Recommender roles and permissions](https://docs.cloud.google.com/iam/docs/roles-permissions/recommender), [Review and apply role recommendations](https://docs.cloud.google.com/policy-intelligence/docs/review-apply-role-recommendations)
 
 ## Design
 
-The CLI separates policy search, key inventory, and recommendation review. Recommendations are evidence for a change, not instructions to execute without review. See [Google's guidance on basic roles](https://docs.cloud.google.com/iam/docs/roles-overview) and the [role recommendation overview](https://docs.cloud.google.com/policy-intelligence/docs/role-recommendations-overview).
-
-The Terraform roots manage different changes:
-
-- `least-privilege-bindings` adds individual [project IAM members](https://raw.githubusercontent.com/hashicorp/terraform-provider-google/main/website/docs/r/google_project_iam.html.markdown). It does not revoke a basic role or replace other principals' grants.
-- `github-wif` restricts the provider to a numeric GitHub owner ID and grants one repository principal set access to the selected service account. The repository grant matches a name, so review it on rename, deletion, or reuse. See [federation for deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) and [principal identifiers](https://docs.cloud.google.com/iam/docs/principal-identifiers).
-- `org-policy` enforces the two [managed key restrictions](https://docs.cloud.google.com/resource-manager/docs/organization-policy/restricting-service-accounts) at the supplied parent. Neither restriction removes existing keys.
+- `least-privilege-bindings` adds individual project IAM members while preserving other grants. [Manage access to resources](https://docs.cloud.google.com/iam/docs/manage-access-other-resources)
+- `github-wif` restricts the provider to the configured GitHub owner and repository IDs. It grants service account access through `attribute.repository_id`, which stays stable across repository renames. The `attribute.repository` mapping retains the repository name for reference. [Federation for deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines), [Principal identifiers](https://docs.cloud.google.com/iam/docs/principal-identifiers)
+- `org-policy` blocks new service account key creation and upload at the supplied parent. These constraints apply to new keys. [Managed key restrictions](https://docs.cloud.google.com/resource-manager/docs/organization-policy/restricting-service-accounts)
 
 Follow the [remediation order](docs/remediation.md) before applying changes.
 
-## Limitations
-
-The CLI reports only and never edits IAM policies. Optional claim marking is its only write, and it changes recommendation state rather than IAM. Terraform is a separate change path.
-
-The inferred `policy:roles/owner` form needs testing against the live search API. The [query guide](https://docs.cloud.google.com/asset-inventory/docs/searching-iam-policies) documents `roles:roles/owner` as a direct role match. CI does not run against a live organization and does not run Terraform plans or applies.
+See [references](docs/sources.md) for the APIs and Terraform resources used here.

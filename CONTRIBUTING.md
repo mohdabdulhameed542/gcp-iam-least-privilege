@@ -1,6 +1,6 @@
 # Contributing
 
-Run the same checks as CI from the repository root. Use Python 3.10 or newer, Terraform 1.6 or newer, and TFLint. The development pins are pytest 9.2.0, Ruff 0.17.6, and mypy 2.4.1.
+Run the same checks as CI from the repository root. Use Python 3.12 or newer, Terraform 1.6 or newer, and TFLint. The development pins are pytest 9.2.0, Ruff 0.17.6, and mypy 2.4.1.
 
 ```sh
 python -m venv .venv

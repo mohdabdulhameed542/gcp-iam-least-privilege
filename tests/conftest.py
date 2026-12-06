@@ -1,9 +1,11 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from google.cloud import recommender_v1
 
-PROJECT = "example-project"
+PROJECT = "my-project"
 SCOPE = f"projects/{PROJECT}"
 RESOURCE_A = f"{SCOPE}/resources/a"
 RESOURCE_B = f"{SCOPE}/resources/b"
@@ -50,12 +52,12 @@ class FakeIam:
 
 
 class FakeRecommender:
-    def __init__(self, results: list[SimpleNamespace]) -> None:
+    def __init__(self, results: list[recommender_v1.Recommendation]) -> None:
         self.results = results
         self.list_requests: list[Request] = []
         self.mark_requests: list[Request] = []
 
-    def list_recommendations(self, *, request: Request) -> list[SimpleNamespace]:
+    def list_recommendations(self, *, request: Request) -> list[recommender_v1.Recommendation]:
         self.list_requests.append(request)
         return self.results
 
@@ -78,7 +80,7 @@ def policy(resource: str, *bindings: SimpleNamespace) -> SimpleNamespace:
 def fake_asset() -> FakeAsset:
     return FakeAsset(
         {
-            "policy:roles/owner": [
+            "roles:roles/owner": [
                 policy(RESOURCE_B, binding("roles/owner", "user:a@example.com")),
                 policy(
                     RESOURCE_A,
@@ -86,10 +88,10 @@ def fake_asset() -> FakeAsset:
                     binding("roles/editor", "user:ignored@example.com"),
                 ),
             ],
-            "policy:roles/editor": [
+            "roles:roles/editor": [
                 policy(RESOURCE_A, binding("roles/editor", "group:team@example.com")),
             ],
-            "policy:roles/viewer": [
+            "roles:roles/viewer": [
                 policy(
                     RESOURCE_A,
                     binding("roles/viewer", "serviceAccount:audit@example.com"),
@@ -127,47 +129,14 @@ def fake_iam() -> FakeIam:
     )
 
 
-def operation(action: str, member: str, role: str) -> SimpleNamespace:
-    member_path = "/iamPolicy/bindings/*/members/*"
-    return SimpleNamespace(
-        action=action,
-        path=member_path,
-        value=member,
-        path_filters={
-            "member": member,
-            "role": role,
-            member_path: member,
-            "/iamPolicy/bindings/*/role": role,
-        },
+def load_recommendation(filename: str) -> recommender_v1.Recommendation:
+    path = Path(__file__).parent / "fixtures" / "recommendations" / filename
+    recommendation: recommender_v1.Recommendation = recommender_v1.Recommendation.from_json(
+        path.read_text(encoding="utf-8")
     )
+    return recommendation
 
 
 @pytest.fixture
 def fake_recommender() -> FakeRecommender:
-    return FakeRecommender(
-        [
-            SimpleNamespace(
-                name=RECOMMENDATION,
-                etag=ETAG,
-                state_info=SimpleNamespace(state=SimpleNamespace(name="ACTIVE")),
-                primary_impact=SimpleNamespace(
-                    category=SimpleNamespace(name="SECURITY"),
-                ),
-                content=SimpleNamespace(
-                    operation_groups=[
-                        SimpleNamespace(
-                            operations=[
-                                operation("remove", "user:a@example.com", "roles/owner"),
-                                operation("add", "user:b@example.com", "roles/viewer"),
-                            ],
-                        ),
-                        SimpleNamespace(
-                            operations=[
-                                operation("remove", "group:team@example.com", "roles/editor"),
-                            ],
-                        ),
-                    ],
-                ),
-            ),
-        ],
-    )
+    return FakeRecommender([load_recommendation("remove.json")])

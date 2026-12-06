@@ -3,6 +3,8 @@ from typing import Any
 from gcp_iam_lp.models import RecommendationSummary
 
 RECOMMENDER = "google.iam.policy.Recommender"
+_BINDING_PATH = "/iamPolicy/bindings/*"
+_MEMBER_PATH = f"{_BINDING_PATH}/members/*"
 
 
 def parent(project: str) -> str:
@@ -16,27 +18,37 @@ def _enum_text(value: Any) -> str:
     return str(value)
 
 
-def _filter_text(value: Any) -> str:
+def _filter_text(value: object) -> str:
+    if isinstance(value, str):
+        return value
     text = getattr(value, "string_value", None)
     if isinstance(text, str):
         return text
-    return str(value)
+    return ""
 
 
 def _removal(operation: Any) -> str:
-    filters = getattr(operation, "path_filters", None)
-    if filters:
-        member: str | None = None
-        role: str | None = None
-        for key, value in filters.items():
-            key_text = str(key)
-            if key_text.endswith("/role"):
-                role = _filter_text(value)
-            elif key_text.endswith("/members/*"):
-                member = _filter_text(value)
-        if member and role:
-            return f"{member} {role}"
-    return str(operation.path)
+    path = getattr(operation, "path", "")
+    resource = getattr(operation, "resource", "")
+    target = f" on {resource}" if resource else ""
+    filters = getattr(operation, "path_filters", None) or {}
+    role = _filter_text(filters.get(f"{_BINDING_PATH}/role"))
+    member = _filter_text(filters.get(_MEMBER_PATH)) or _filter_text(
+        getattr(operation, "value", None)
+    )
+    if not member:
+        matcher = getattr(operation, "value_matcher", None)
+        pattern = getattr(matcher, "matches_pattern", "")
+        if pattern:
+            member = f"member matching {pattern}"
+    if path != _MEMBER_PATH or not role or not member:
+        location = f" at {path}" if path else ""
+        return f"unparsed removal{location}{target}"
+
+    condition = _filter_text(filters.get(f"{_BINDING_PATH}/condition/expression"))
+    if condition:
+        return f"{member} {role}{target} if {condition}"
+    return f"{member} {role}{target}"
 
 
 def list_summaries(client: Any, project: str) -> list[RecommendationSummary]:
@@ -44,9 +56,10 @@ def list_summaries(client: Any, project: str) -> list[RecommendationSummary]:
     recs = client.list_recommendations(request={"parent": parent(project)})
     for rec in recs:
         removals: list[str] = []
-        for group in rec.content.operation_groups:
-            for operation in group.operations:
-                if operation.action == "remove":
+        content = getattr(rec, "content", None)
+        for group in getattr(content, "operation_groups", ()):
+            for operation in getattr(group, "operations", ()):
+                if getattr(operation, "action", "") == "remove":
                     removals.append(_removal(operation))
         summaries.append(
             RecommendationSummary(
@@ -54,7 +67,7 @@ def list_summaries(client: Any, project: str) -> list[RecommendationSummary]:
                 etag=rec.etag,
                 state=_enum_text(rec.state_info.state),
                 primary_impact=_enum_text(rec.primary_impact.category),
-                removals=tuple(removals),
+                removals=tuple(removals) or ("unparsed recommendation",),
             )
         )
     return summaries

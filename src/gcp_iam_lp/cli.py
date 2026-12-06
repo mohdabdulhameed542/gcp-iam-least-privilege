@@ -12,6 +12,7 @@ class _Arguments(argparse.Namespace):
     command: str
     format: str = "md"
     output: Path | None = None
+    fail_on_findings: bool = False
     scope: str
     project: str
     mark_claimed: str | None
@@ -21,6 +22,12 @@ class _Arguments(argparse.Namespace):
 def _add_report_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--format", choices=("csv", "md"), default=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, default=argparse.SUPPRESS)
+    parser.add_argument(
+        "--fail-on-findings",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Exit with status 2 if the report contains findings.",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -84,4 +91,6 @@ def main(
         rows = recommendations.list_summaries(client, args.project)
 
     _write_report(rows, args.format, args.output)
+    if args.fail_on_findings and rows:
+        return 2
     return 0

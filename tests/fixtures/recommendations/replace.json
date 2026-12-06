@@ -1,0 +1,35 @@
+{
+  "name": "projects/my-project/locations/global/recommenders/google.iam.policy.Recommender/recommendations/two",
+  "recommenderSubtype": "REPLACE_ROLE",
+  "etag": "etag-one",
+  "stateInfo": {"state": "ACTIVE"},
+  "primaryImpact": {"category": "SECURITY"},
+  "content": {
+    "operationGroups": [
+      {
+        "operations": [
+          {
+            "action": "remove",
+            "resource": "//cloudresourcemanager.googleapis.com/projects/my-project",
+            "resourceType": "cloudresourcemanager.googleapis.com/Project",
+            "path": "/iamPolicy/bindings/*/members/*",
+            "value": "group:team@example.com",
+            "pathFilters": {
+              "/iamPolicy/bindings/*/role": "roles/editor"
+            }
+          },
+          {
+            "action": "add",
+            "resource": "//cloudresourcemanager.googleapis.com/projects/my-project",
+            "resourceType": "cloudresourcemanager.googleapis.com/Project",
+            "path": "/iamPolicy/bindings/-",
+            "value": {
+              "role": "roles/compute.viewer",
+              "members": ["group:team@example.com"]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

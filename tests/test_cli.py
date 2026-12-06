@@ -54,6 +54,33 @@ def test_sa_keys_writes_report(
     assert capsys.readouterr().out == ""
 
 
+def test_fail_on_findings_exits_two_after_writing_report(fake_iam: FakeIam, tmp_path: Path) -> None:
+    path = tmp_path / "keys.md"
+
+    assert (
+        main(
+            ["sa-keys", "--project", PROJECT, "--fail-on-findings", "--output", str(path)],
+            iam=lambda: fake_iam,
+            now=lambda: NOW,
+        )
+        == 2
+    )
+    assert KEY_A in path.read_text(encoding="utf-8")
+
+
+def test_fail_on_findings_exits_zero_for_empty_report(capsys: pytest.CaptureFixture[str]) -> None:
+    client = FakeRecommender([])
+
+    assert (
+        main(
+            ["--fail-on-findings", "recommendations", "--project", PROJECT],
+            recommender=lambda: client,
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == "No findings."
+
+
 def test_recommendations_prints_report_without_marking(
     fake_recommender: FakeRecommender, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -21,6 +21,11 @@ variable "provider_id" {
   type        = string
   nullable    = false
   default     = "github"
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]{4,32}$", var.provider_id)) && !startswith(var.provider_id, "gcp-")
+    error_message = "Use 4 to 32 lowercase letters, digits, or hyphens, without the reserved gcp- prefix."
+  }
 }
 
 variable "repository_owner_id" {
@@ -34,18 +39,18 @@ variable "repository_owner_id" {
   }
 }
 
-variable "repository" {
-  description = "Single GitHub repository allowed to use the service account, in OWNER/REPO form."
+variable "repository_id" {
+  description = "Numeric GitHub repository ID allowed to use the service account."
   type        = string
   nullable    = false
 
   validation {
-    condition     = can(regex("^[^/[:space:]]+/[^/[:space:]]+$", var.repository))
-    error_message = "Provide the repository in OWNER/REPO form."
+    condition     = can(regex("^[0-9]+$", var.repository_id))
+    error_message = "Provide the numeric GitHub repository ID."
   }
 }
 
-variable "service_account_id" {
+variable "service_account_name" {
   description = "Full resource name of the existing service account."
   type        = string
   nullable    = false

@@ -15,7 +15,7 @@ def test_find_basic_roles_filters_bindings_and_sorts_members(fake_asset: FakeAss
         BasicRoleFinding(RESOURCE_B, "roles/owner", "user:a@example.com", "user"),
     ]
     assert fake_asset.requests == [
-        {"scope": SCOPE, "query": "policy:roles/owner"},
-        {"scope": SCOPE, "query": "policy:roles/editor"},
-        {"scope": SCOPE, "query": "policy:roles/viewer"},
+        {"scope": SCOPE, "query": "roles:roles/owner"},
+        {"scope": SCOPE, "query": "roles:roles/editor"},
+        {"scope": SCOPE, "query": "roles:roles/viewer"},
     ]

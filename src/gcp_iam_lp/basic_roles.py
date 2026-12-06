@@ -8,9 +8,7 @@ BASIC_ROLES = ("roles/owner", "roles/editor", "roles/viewer")
 def find_basic_roles(client: Any, scope: str) -> list[BasicRoleFinding]:
     findings: list[BasicRoleFinding] = []
     for role in BASIC_ROLES:
-        results = client.search_all_iam_policies(
-            request={"scope": scope, "query": f"policy:{role}"}
-        )
+        results = client.search_all_iam_policies(request={"scope": scope, "query": f"roles:{role}"})
         for result in results:
             for binding in result.policy.bindings:
                 if binding.role != role:
